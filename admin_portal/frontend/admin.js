@@ -50,12 +50,6 @@ const pages = {
   delays: ["schedule", "Delayed Buses", "Delay Monitoring"],
   security: ["shield", "Security", "Security Center"],
 };
-const scopes = [
-  "Super Administrator",
-  "Transport Manager",
-  "Emergency Coordinator",
-  "Support Staff",
-];
 let data,
   area,
   selected,
@@ -122,12 +116,6 @@ async function api(action, body = {}) {
     throw Error("Invalid server response. Please try again.");
   return result;
 }
-el("scopes").innerHTML = scopes
-  .map(
-    (x, i) =>
-      `<label><input type="radio" name="scope" value="${x}" ${i ? "" : "checked"}><span>${x}</span></label>`,
-  )
-  .join("");
 el("eye").onclick = () => {
   const field = form.elements.password;
   const show = field.type === "password";
@@ -1263,10 +1251,9 @@ function firstOffice() {
         dlg.close();
         form.elements.id.value = fields.id;
         form.elements.email.value = fields.email;
-        form.elements.scope.value = scopes[0];
         modal(
           "Office account created",
-          "<p>Sign in as Super Administrator using your password and the next code from your authenticator.</p>",
+          "<p>Sign in using your password and the next code from your authenticator.</p>",
         );
       } catch (e) {
         el("error").textContent = e.message;
@@ -1388,7 +1375,7 @@ function checkSetup() {
   if (location.hash === "#setup" && !data) {
     delete store.adminToken;
     history.replaceState(null, "", location.pathname);
-    firstOffice();
+    if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) firstOffice();
   }
 }
 async function boot() {

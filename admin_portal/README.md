@@ -15,12 +15,11 @@ The six office screens share one HTML page. The navigation changes the active vi
 | Check permissions, notifications and handovers | [Admin tests](../tests/test_admin.py) |
 | Provision an administrator | [Server setup](../shared/README.md) · [Account commands](../manage.py) |
 
-## First administrator
+## Administrator sign-in
 
-1. A project owner retrieves `RIDE_SETUP_KEY` privately from the production environment in Vercel. Never put this value in a message, URL or source file.
-2. Open [Set up the transport office](https://sjce-ride.vercel.app/admin#setup). Enter that key, a new admin ID, name, college email and a private password of at least 15 characters.
-3. Save the separate authenticator setup key in your authenticator app as a time-based, six-digit entry. Enter its current code and submit. Keep the authenticator entry for future logins.
-4. Sign in as **Super Administrator** with your details and the **next** authenticator code. Initial setup stops accepting requests once an administrator exists.
+The public deployment uses one pre-provisioned transport administrator. Open [/admin](https://sjce-ride.vercel.app/admin), enter the admin ID, college email, password and the six-digit time-based code from the enrolled authenticator. Wait for a new code if the last one was already used. Production setup is closed. Keep passwords and authenticator keys out of source control.
+
+For isolated development, use the [local setup guide](../shared/README.md). The production permissions are documented in [the Supabase guide](../SUPABASE_SETUP.md).
 
 ## Manage transport
 
@@ -39,14 +38,7 @@ The six office screens share one HTML page. The navigation changes the active vi
 - **Emergency Center** records acknowledgement, assistance, a replacement reservation and a confirmed handover. A dispatch sends an in-app request. Staff must coordinate the physical handover before confirming the change of bus and driver. Closing the incident requires a passenger safety confirmation. This app does not contact emergency services.
 - **Delayed Buses** shows reported delays, optional duration in minutes, route history and rider updates. Timings are reported estimates. The app does not infer lateness from missing GPS fixes.
 
-The admin portal refreshes every five seconds while visible, pausing during edits. Administrators sign in with their role, ID, official email, password and time-based authenticator code.
-
-| Office role | Access |
-| --- | --- |
-| Super Administrator | All sections, driver and teacher approvals, and stop changes |
-| Transport Manager | Fleet, delays, emergencies and support |
-| Emergency Coordinator | Fleet, delays and emergencies |
-| Support Staff | Queries and complaints |
+The dashboard refreshes every five seconds while visible and pauses during edits. The administrator has access to all sections, including the security log and stop change approvals.
 
 ## Office API
 

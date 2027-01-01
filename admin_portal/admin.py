@@ -22,11 +22,15 @@ def totp(secret, step):
 
 def verify(c, user, p):
     a = one(c, "SELECT * FROM administrators WHERE uid=?", user["id"])
-    error = "Check your administrative role, college email and verification code."
+    error = "Check your college email and authenticator code."
+    email = p.get("email")
+    # The single office form omits scope. Never grant privileges from client input.
     require(
         a
-        and a["scope"] == p.get("scope")
-        and user["email"] == p.get("email", "").strip().lower(),
+        and a["scope"] == p.get("scope", "Super Administrator")
+        and (not ride.db.provisioned_production() or a["scope"] == "Super Administrator")
+        and isinstance(email, str)
+        and user["email"] == email.strip().lower(),
         error,
         401,
     )
@@ -464,6 +468,10 @@ def operate(c, u, action, p):
         "Office access required.",
         403,
     )
+    if ride.db.provisioned_production():
+        require(a["scope"] == "Super Administrator", "Office access required.", 403)
+        # Applies only to the authenticated request, including on pooled connections.
+        c.execute("SET LOCAL sjce.office = 'verified'")
     access = ACCESS[a["scope"]]
     from student_teacher_driver import campus
 

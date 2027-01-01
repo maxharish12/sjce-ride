@@ -382,43 +382,6 @@ textarea {
     500 15px/1.45 Nunito,
     sans-serif;
 }
-fieldset {
-  margin-top: 23px;
-}
-#scopes {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
-  margin-top: 7px;
-}
-#scopes label {
-  position: relative;
-}
-#scopes input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-}
-#scopes input:focus-visible + span {
-  outline: 3px solid #5075bc;
-}
-#scopes span {
-  background: var(--soft);
-  border: 1px solid #d2dceb;
-  border-radius: 15px;
-  display: grid;
-  place-items: center;
-  padding: 8px 6px;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.25;
-  cursor: pointer;
-  height: 100%;
-}
-#scopes input:checked + span {
-  background: var(--ink);
-  color: white;
-}
 .pass {
   display: block;
   position: relative;
@@ -979,9 +942,6 @@ dialog::backdrop {
   #credentials .pair {
     grid-template-columns: 1fr;
     gap: 10px;
-  }
-  #scopes {
-    grid-template-columns: 1fr 1fr;
   }
   .intro p,
   .intro .tag {

@@ -52,11 +52,9 @@ Each portal folder has a screen-by-screen guide. Students and teachers share the
 
 ## First use
 
-SJCE Ride starts with an empty fleet, roster and trip history. All four roles share the same transport records. The transport office controls who can join.
+The [transport office](https://sjce-ride.vercel.app/admin) has one administrator. Enter the assigned admin ID, college email, password and current six-digit authenticator code. The production website does not accept administrator registration. See the [administrator guide](admin_portal/README.md).
 
-1. The project owner opens [first-time setup](https://sjce-ride.vercel.app/admin#setup) and uses the private setup key from the production environment. Follow the [administrator guide](admin_portal/README.md).
-2. In **Manage transport**, review the published routes, then add the assigned buses and verified accounts. Give each person their private activation link through an approved college channel.
-3. Students, teachers and drivers set their own passwords and then use [sign-in](https://sjce-ride.vercel.app/). Each rider sees only the assigned trip. The office can monitor pickups, overcrowding reports and incidents from the [dashboard](https://sjce-ride.vercel.app/admin).
+Students, teachers and drivers use the [main sign-in page](https://sjce-ride.vercel.app/). All four portals share the same transport records.
 
 ## Run locally
 

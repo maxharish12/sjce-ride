@@ -337,6 +337,7 @@ class OfficeTests(unittest.TestCase):
             c.execute("UPDATE administrators SET secret=?", (secret,))
         with self.assertRaises(ride.Problem):
             server.auth("login", args)
+        args.pop("scope")
         args["code"] = admin.totp(secret, ride.now() // 30)
         self.assertTrue(server.auth("login", args)["token"])
         with self.assertRaises(ride.Problem):

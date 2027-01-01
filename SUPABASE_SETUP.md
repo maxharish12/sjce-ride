@@ -11,7 +11,7 @@ initialization, disables practice logins and first-admin setup, and checks the a
 transport tables on the health endpoint. The public app never provides a test OTP.
 
 The protected integration deployment uses its own credential for the same records.
-Changes to users, passwords, trips and routes are shared. Do not run migrations or destructive
+The [single administrator migration](scripts/single_transport_admin.sql) limits the production database to one office account. The preview shares rider and driver records, trips and routes. It cannot read the production administrator, authenticator key or office sessions. Do not run migrations or destructive
 tests from the preview. Use a separate disposable database for automated integration tests.
 Previous Blob snapshots remain separate. Switching back does not copy new changes into them.
 

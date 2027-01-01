@@ -44,7 +44,8 @@ with server.make_server(
         p.goto(base + ("/admin" if role == "admin" else "/"))
         p.locator("body:not(.loading)").wait_for()
         if role == "admin":
-            p.locator("#scopes label").first.click()
+            assert p.locator('#scopes, [name="scope"], [type="radio"]').count() == 0
+            assert p.locator("#credentials input").count() == 4
             for k, v in {
                 "email": "transport.admin@example.test",
                 "code": admin.totp(secret, ride.now() // 30),

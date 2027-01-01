@@ -1,7 +1,6 @@
 """Local transport office provisioning commands. Run on the database host."""
 
 import argparse, getpass, base64, os, secrets, re
-from admin_portal import admin
 from shared import security
 from student_teacher_driver import ride
 from student_teacher_driver.ride import database, require, password, one
@@ -31,7 +30,7 @@ def main():
     office.add_argument("id", type=str.upper)
     office.add_argument("name")
     office.add_argument("email", type=str.lower)
-    office.add_argument("scope", choices=list(admin.ACCESS))
+    office.add_argument("scope", nargs="?", default="Super Administrator", choices=["Super Administrator"])
     for cmd in ["add", "approve", "reset", "disable"]:
         p = actions.add_parser(cmd)
         p.add_argument("id", type=str.upper)
@@ -103,6 +102,9 @@ def main():
             return
         u = one(c, "SELECT * FROM users WHERE id=?", args.id)
         if args.action == "add-admin":
+            ride.db.lock_update(c, "first-office")
+            require(not one(c, "SELECT uid FROM administrators LIMIT 1"),
+                    "The transport office already has an administrator.")
             domain = os.environ.get("RIDE_DOMAIN", "").lower()
             require(
                 domain
