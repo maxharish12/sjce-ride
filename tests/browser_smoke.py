@@ -53,6 +53,11 @@ with server.make_server(
                 "password": "RideDemo!26",
             }.items():
                 p.locator(f"[name={k}]").fill(v)
+            p.locator('[name=password]').fill("wrong")
+            p.locator("#credentials [type=submit]").click()
+            p.locator("#login-error", has_text="4 attempts left").wait_for()
+            p.locator('[name=password]').fill("RideDemo!26")
+            p.locator('[name=code]').fill(admin.totp(secret, ride.now() // 30))
             p.locator("#credentials [type=submit]").click()
             p.locator(".campus-actions").wait_for()
         else:
@@ -95,7 +100,13 @@ with server.make_server(
             assert registration.get_attribute("href") == "/views/register.html?role=" + role
             f = p.locator("#panel-" + role + " form")
             f.locator("input").nth(0).fill(uid)
+            f.locator("input").nth(1).fill("wrong")
+            f.locator("input").nth(1).press("Enter")
+            feedback = f.locator('[role="alert"]', has_text="4 attempts left")
+            feedback.wait_for()
+            assert feedback.bounding_box()["y"] < f.locator("[type=submit]").bounding_box()["y"]
             f.locator("input").nth(1).fill("RideDemo!26")
+            assert feedback.is_visible()
             f.locator("input").nth(1).press("Enter")
             p.wait_for_url("**/views/*.html")
             p.locator("body:not(.loading)").wait_for()

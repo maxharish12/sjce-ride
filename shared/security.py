@@ -148,11 +148,11 @@ def lockout_key(role, uid):
     return f"login:{role}:{uid}".lower()
 
 
-def is_locked(c, key, now_ts):
+def lock_seconds_left(c, key, now_ts):
     row = c.execute(
         "SELECT locked_until FROM auth_attempts WHERE key=?", (key,)
     ).fetchone()
-    return bool(row and row[0] and row[0] > now_ts)
+    return max(0, row[0] - now_ts) if row and row[0] else 0
 
 
 def record_auth_failure(c, key, now_ts):
@@ -161,7 +161,10 @@ def record_auth_failure(c, key, now_ts):
     row = c.execute(
         "SELECT count, locked_until, updated FROM auth_attempts WHERE key=?", (key,)
     ).fetchone()
-    if not row or now_ts - row[2] > LOCK_WINDOW_SECONDS:
+    # A concurrent submission must not extend an already active lock.
+    if row and row[1] > now_ts:
+        return row[0], row[1]
+    if not row or row[1] or now_ts - row[2] >= LOCK_WINDOW_SECONDS:
         count = 1
         locked_until = 0
     else:

@@ -138,10 +138,12 @@ class HostedTests(unittest.TestCase):
         with self.assertRaises(ride.Problem) as error:
             self.call("login", **login, code="invalid")
         self.assertEqual(error.exception.status, 401)
-        for _ in range(4):
+        self.assertEqual(error.exception.attempts_left, 4)
+        for left in range(3, -1, -1):
             with self.assertRaises(ride.Problem) as error:
                 self.call("login", **{**login, "password": "incorrect"})
             self.assertEqual(error.exception.status, 401)
+            self.assertEqual(error.exception.attempts_left, left)
         snapshot = self.snapshot()
         self.assertEqual(
             snapshot.execute("SELECT count FROM auth_attempts").fetchall(), [(5,)]

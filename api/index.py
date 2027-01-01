@@ -331,7 +331,7 @@ def app(environ, start_response):
                 result = run(op, payload, environ)
     except ride.Problem as e:
         code = e.status
-        result = {"error": str(e)}
+        result = server.error_payload(e)
     except (ValueError, TypeError, AttributeError, KeyError, OverflowError):
         code = 400
         result = {"error": "Invalid request fields."}

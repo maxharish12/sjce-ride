@@ -123,6 +123,7 @@ el("eye").onclick = () => {
   el("eye").innerHTML = icon(show ? "visibility_off" : "visibility");
   el("eye").ariaLabel = show ? "Hide password" : "Show password";
 };
+form.elements.id.addEventListener("input", () => { el("login-error").textContent = ""; });
 form.onsubmit = async (e) => {
   e.preventDefault();
   if (writing) return;
@@ -131,6 +132,7 @@ form.onsubmit = async (e) => {
   const submit = $('#credentials [type="submit"]');
   submit.disabled = true;
   submit.textContent = "Signing in…";
+  const submittedId = form.elements.id.value;
   try {
     if (!store) throw Error("Allow site storage or open this link in your browser to sign in.");
     const params = Object.fromEntries(new FormData(form));
@@ -139,7 +141,8 @@ form.onsubmit = async (e) => {
     form.reset();
     await refresh(true);
   } catch (e) {
-    el("login-error").textContent = e.message;
+    if (form.elements.id.value === submittedId || store?.adminToken)
+      el("login-error").textContent = e.message;
   } finally {
     writing = false;
     submit.disabled = false;

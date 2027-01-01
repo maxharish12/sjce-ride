@@ -145,6 +145,10 @@ async function api(action, data = {}) {
       throw Object.assign(Error("Session expired."), { redirecting: true });
     }
     const error = Error(typeof result?.error === "string" ? result.error : "Please try again.");
+    if (action === "login" && Number.isInteger(result?.attemptsLeft)) {
+      error.attemptsLeft = result.attemptsLeft;
+      error.retryAfterSeconds = result.retryAfterSeconds;
+    }
     error.retryable = res.status >= 500;
     throw error;
   }
@@ -177,8 +181,19 @@ async function signout() {
     location.replace("/");
   }
 }
+function loginFeedback(error) {
+  const count = error.attemptsLeft;
+  const minutes = Math.ceil(error.retryAfterSeconds / 60);
+  if (count === 0) return trLang(error.message,
+    `முயற்சிகள் முடிந்துவிட்டன. ${minutes} நிமிடங்களுக்குப் பிறகு மீண்டும் முயலவும்.`,
+    `कोई प्रयास शेष नहीं है। ${minutes} मिनट बाद फिर कोशिश करें।`);
+  return trLang(error.message,
+    `உள்நுழைவு விவரங்களைச் சரிபார்க்கவும். மீதமுள்ள முயற்சிகள்: ${count}.`,
+    `लॉगिन विवरण जाँचें। शेष प्रयास: ${count}।`);
+}
+
 async function login() {
-  const registrationButtons = [];
+  const registrationButtons = [], feedbackRenderers = [];
   const roles = ["student", "teacher", "driver"];
   let role = "student";
   const driver = $("#panel-driver"),
@@ -207,6 +222,7 @@ async function login() {
   footer.innerHTML = `<a class="pill" href="${window.rideNative?.office || "/admin"}">Admin</a><span class="small">SJCE Ride · Transport services</span>`;
   $("#ride-preferences").onclick = async () => {
     await welcome();
+    feedbackRenderers.forEach(renderFeedback => renderFeedback());
     translatePanel(document.body);
     $("#ride-preferences").focus();
   };
@@ -239,19 +255,38 @@ async function login() {
       bind(btns[3], () => register(r, reg.cloneNode(true)));
     }
     const submit = $('button[type="submit"]', form);
+    const feedback = document.createElement("p");
+    feedback.id = r + "-login-error";
+    feedback.className = "login-feedback";
+    feedback.setAttribute("role", "alert");
+    feedback.setAttribute("translate", "no");
+    submit.before(feedback);
+    pw.setAttribute("aria-describedby", feedback.id);
+    let failure;
+    const showFeedback = error => {
+      failure = error;
+      put(feedback, error ? loginFeedback(error) : "");
+    };
+    id.addEventListener("input", () => showFeedback(null));
+    feedbackRenderers.push(() => showFeedback(failure));
     form.onsubmit = (e) => {
       e.preventDefault();
       if (submit.disabled) return;
       if (!tabStorage) return toast("Allow site storage or open this link in your browser to sign in.");
       submit.disabled = true;
       unlock();
+      const submittedId = id.value;
+      showFeedback(null);
       guard(async () => {
-        const data = await api("login", {
-          role: r,
-          id: id.value,
-          password: pw.value,
-        });
-        const langKey = "ride-lang-" + id.value.trim().toUpperCase();
+        let data;
+        try {
+          data = await api("login", { role: r, id: submittedId, password: pw.value });
+        } catch (error) {
+          if (!Number.isInteger(error.attemptsLeft)) throw error;
+          if (id.value === submittedId) showFeedback(error);
+          return;
+        }
+        const langKey = "ride-lang-" + submittedId.trim().toUpperCase();
         const choice = store.welcomeLanguage || devicePrefs.getItem(langKey) ||
           devicePrefs.getItem("ride-welcome") || data.language;
         if (LANG_ORDER.includes(choice)) {

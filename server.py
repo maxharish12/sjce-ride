@@ -108,6 +108,29 @@ def deliver(num):
     return {"id": num, "delivery": status}
 
 
+class LoginFailure(Problem):
+    """Keep responses identical for incorrect IDs, passwords and verification codes."""
+
+    def __init__(self, failures, retry_seconds=0, status=401):
+        self.retry_seconds = max(0, retry_seconds)
+        self.attempts_left = max(0, security.LOCK_MAX_FAILURES - failures)
+        if self.retry_seconds:
+            minutes = (self.retry_seconds + 59) // 60
+            unit = "minute" if minutes == 1 else "minutes"
+            message = f"No attempts left. Sign-in locked. Try again in {minutes} {unit}."
+        else:
+            unit = "attempt" if self.attempts_left == 1 else "attempts"
+            message = f"Check your sign-in details. {self.attempts_left} {unit} left."
+        super().__init__(message, status)
+
+
+def error_payload(error):
+    result = {"error": str(error)}
+    if isinstance(error, LoginFailure):
+        result.update(attemptsLeft=error.attempts_left, retryAfterSeconds=error.retry_seconds)
+    return result
+
+
 def auth(action, p, ip="", user_agent=""):
     role = p.get("role")
     require(
@@ -125,9 +148,9 @@ def auth(action, p, ip="", user_agent=""):
         )
         uid = raw_id.upper()
         lock_key = security.lockout_key(role, uid)
-        locked_now = False
         with database() as c:
-            if security.is_locked(c, lock_key, now()):
+            wait = security.lock_seconds_left(c, lock_key, now())
+            if wait:
                 security.audit(
                     c,
                     "login_locked",
@@ -136,11 +159,10 @@ def auth(action, p, ip="", user_agent=""):
                     severity="high",
                     details=f"role={role}",
                 )
-                locked_now = True
             else:
                 user = one(c, "SELECT * FROM users WHERE id=? AND role=?", uid, role)
-        if locked_now:
-            raise Problem("Account temporarily locked. Try again later.", 429)
+        if wait:
+            raise LoginFailure(security.LOCK_MAX_FAILURES, wait, 429)
         hashed = password(raw_pw, user["hash"].split(":")[0] if user else None)
         valid_pw = bool(user and secrets.compare_digest(user["hash"], hashed))
         if not valid_pw:
@@ -154,18 +176,23 @@ def auth(action, p, ip="", user_agent=""):
                     severity="high" if locked_until > now() else "warn",
                     details=f"role={role} failures={count}",
                 )
-            raise Problem("Check your role, ID and password.", 401)
+            raise LoginFailure(count, locked_until - now())
         require(user["active"] == 1, "This account is awaiting college approval.", 403)
         token = secrets.token_urlsafe(32)
         auth_error = None
         saved = None
         with database() as c:
+            # A concurrent failure may have locked this account during password checking.
+            db.lock_update(c, lock_key)
+            wait = security.lock_seconds_left(c, lock_key, now())
+            if wait:
+                raise LoginFailure(security.LOCK_MAX_FAILURES, wait, 429)
             if role == "admin":
                 from admin_portal import admin
 
                 try:
                     admin.verify(c, user, p)
-                except Problem as exc:
+                except Problem:
                     count, locked_until = security.record_auth_failure(c, lock_key, now())
                     security.audit(
                         c,
@@ -175,7 +202,7 @@ def auth(action, p, ip="", user_agent=""):
                         severity="high",
                         details=f"failures={count}",
                     )
-                    auth_error = exc
+                    auth_error = LoginFailure(count, locked_until - now())
             if auth_error is None:
                 if role != "admin" and enrollment.enabled():
                     saved = one(c, "SELECT language FROM signup_roster WHERE uid=? AND registered_at IS NOT NULL", uid)
@@ -401,7 +428,7 @@ def app(env, start):
                 data = b""
     except Problem as e:
         status = e.status
-        data = json.dumps({"error": str(e)}).encode()
+        data = json.dumps(error_payload(e)).encode()
     except (ValueError, TypeError, AttributeError, KeyError, OverflowError):
         status = 400
         data = b'{"error":"Invalid request fields."}'

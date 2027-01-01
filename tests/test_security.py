@@ -113,15 +113,48 @@ class SecurityTests(unittest.TestCase):
                 code, _, _ = self.call_http(path)
                 self.assertEqual(code, 404)
 
+    def test_remaining_attempts_and_reset(self):
+        login = dict(role="student", id="22CS1048", password="wrong")
+        def attempt(app, payload):
+            code, _, raw = self.call_http("/api/login", "POST", payload, app=app)
+            self.assertEqual(code, 401)
+            return json.loads(raw)
+
+        # Both HTTP entry points use the same counter and response shape.
+        with patch.object(index, "run", side_effect=server.api):
+            first = attempt(index.app, login)
+            self.assertEqual(first["attemptsLeft"], 4)
+            self.assertEqual(first, attempt(server.app, {**login, "id": "UNASSIGNED"}))
+            self.assertEqual(attempt(server.app, {**login, "id": "22cs1048"})["attemptsLeft"], 3)
+            self.assertTrue(self.login("student", login["id"]))
+            self.assertEqual(first, attempt(index.app, login))
+
     def test_account_lockout_and_audit_log(self):
-        for _ in range(5):
+        start = ride.now()
+        clock = patch.object(server, "now", return_value=start)
+        mocked_now = clock.start()
+        self.addCleanup(clock.stop)
+        for left in range(4, -1, -1):
             with self.assertRaises(ride.Problem) as ctx:
                 self.login("student", "22CS1048", pw="wrong-password", ip="10.0.0.5")
             self.assertEqual(ctx.exception.status, 401)
+            self.assertEqual(ctx.exception.attempts_left, left)
+            if left == 1:
+                self.assertIn("1 attempt left.", str(ctx.exception))
+            elif left == 0:
+                self.assertIn("15 minutes", str(ctx.exception))
+                self.assertEqual(ctx.exception.retry_seconds, 900)
+        mocked_now.return_value = start + 840
         # 6th attempt even with correct password must be locked (429)
         with self.assertRaises(ride.Problem) as ctx:
             self.login("student", "22CS1048", pw="RideDemo!26", ip="10.0.0.5")
         self.assertEqual(ctx.exception.status, 429)
+        self.assertIn("1 minute.", str(ctx.exception))
+        self.assertEqual(ctx.exception.attempts_left, 0)
+        mocked_now.return_value = start + 900
+        with self.assertRaises(server.LoginFailure) as expired:
+            self.login("student", "22CS1048", pw="wrong-password")
+        self.assertEqual(expired.exception.attempts_left, 4)
         with ride.database() as c:
             events = [r[0] for r in c.execute("SELECT event FROM security_log ORDER BY id")]
         self.assertIn("login_failed", events)
